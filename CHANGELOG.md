@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.1.86 - 2026-12-17
+
+- S-0988 A planner's touches for a removal story miss the callers of what it removes (patch).
+- S-0988 The planner's role file and `strategic-agents.md` tell it, for a story that removes or renames a key, field, flag, command, type, or function, to run `flai touches suggest <S-nnnn> --refs <name>` on each name, keep every file it lists among the story's touches and its tasks', or say under `### Planning` why one is left out, and size the forecast from those touches. `flai upgrade` brings the role file. Upgrade flai to the release that carries S-0988 with it: an older flai does not know `--refs` (patch).
+
 ## 1.1.85 - 2026-12-17
 
 - S-0981 The assistant cannot fetch, pull, or check out a branch in another repository, so a stale clone has to be brought up to date by hand before it can commit a fix there (patch).
