@@ -1,6 +1,6 @@
 ---
 title: Code quality
-updated: 2026-10-31
+updated: 2026-12-29
 audience: agent
 order: 60
 status: active
@@ -40,6 +40,7 @@ How to write maintainable code, and how it is tested.
   - New or changed behavior gets a test that fails without it; a fixed bug gets a test that reproduces it.
   - While working, run only the tests for what you changed, for quick feedback.
   - Before moving to review, have the whole suite run through the close-out, which runs `flai verify`: ask flai serve for its job and wait for its `verified` event, or, where no flai serve runs, run it yourself, as `delegation.md` says; do not hand that run to a sub-agent.
+  - A test that runs git sets its own `user.name` and `user.email` in the repository it makes. The tiers run without the host's git identity, so that a test relying on it fails before review and not in CI.
 - Lint clean. Run the project's linter as configured; fix findings rather than suppressing them. A suppression needs a comment saying why.
 - Report test and lint results as they are. "Tests pass" means you ran them and saw them pass in this environment.
 - Keep changes small and reviewable:
