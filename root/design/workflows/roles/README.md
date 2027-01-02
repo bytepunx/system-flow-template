@@ -4,7 +4,7 @@ One file per strategic role, `<name>.md`: an agent `flai serve` starts as a sess
 
 A role file's front matter names the role (`name`, `role`), the harness definition flai generates for it (`definition`: `description`, `tools`, `model`), the host action that gates it (`action`), what starts it (`trigger`), the items a run takes (`item`), its `topics`, how its usage is charged (`charge`), and the calls the guard allows it: flai's MCP tools (`tools`), flai's commands (`commands`), the folders it may edit (`files`), the calls only an operator's setting allows (`permissions`), what one run is told (`start`), and, optionally, how the dashboard shows a run of it under way (`indicator`, [The indicator](#the-indicator)). A call is named plainly or under a condition flai implements. An entry of `permissions` names its `setting` and the `tools` and `commands` it allows; the assistant's under `run_scripts` has `scripts: true`, which allows it a script run from a file, the one under `run_commands` has `writes: true`, which allows its shell commands to write files outside the temporary folder, the one under `import_projects` names `git clone` and `flai import`, each `when: under-import-root`, the one under `publish_repos` names `flai release` `when: pending-only`, and `git push` and `git remote add` `when: outside-project`, the one under `commit_repos` names `git add`, `git commit`, `git tag`, `git fetch`, `git ls-remote`, `git switch`, `git checkout`, `git merge`, and `git pull`, the one under `publish_packages` names `npm publish`, `pnpm publish`, and `yarn publish`, each `when: outside-project`, and the one under `edit_documents` names `flai doc save` and `flai file save`, each `when: under-documents`, and `flai adr new`, `flai adr accept`, and `flai adr topics`, each `when: on-main`. Another role's file names these five plainly. A role file may name no other command of git or of a package manager than these. The body is the definition's prompt, with the baseline marker; a project adds its own below it, under `## Project additions`, and keeps it through `flai upgrade`, as it keeps its `topics`.
 
-The template ships seven baseline roles. A role file the template does not ship is the project's own. `flai role list` prints every role; `flai check` reports `roles.file`, `roles.grant`, and `roles.definition`, and advises `roles.baseline` for each of the seven the project lacks, whose baseline flai runs in its place. Convention: [strategic-agents.md](../../conventions/strategic-agents.md).
+The template ships seven baseline strategic roles, and the story role, `story.md` ([The story role](#the-story-role)). A role file the template does not ship is the project's own. `flai role list` prints every role; `flai check` reports `roles.file`, `roles.grant`, and `roles.definition`, and advises `roles.baseline` for each of the seven the project lacks, whose baseline flai runs in its place. Convention: [strategic-agents.md](../../conventions/strategic-agents.md).
 
 The trigger column says what each baseline file's `trigger` names. `flai serve` starts each role on its file's entries alone ([Triggers](#triggers)).
 
@@ -24,8 +24,9 @@ The trigger column says what each baseline file's `trigger` names. `flai serve` 
 
 In flai today:
 
-- The story's agent's prompts, grants, starts, and task loop are Go.
-- flai reads none of the three files below.
+- flai renders the story's agent's prompts from `story.md` ([The story role](#the-story-role)).
+- The story's agent's definition, grants, starts, restart limit, and task loop are flai's own code.
+- flai reads neither `explore.md` nor `verify.md`.
 - The template ships the explorer and the verifier as `.claude/agents/explorer.md` and `verifier.md`.
 
 The table and the paragraphs after it say what ADR-0440 decides for them.
@@ -39,6 +40,160 @@ The table and the paragraphs after it say what ADR-0440 decides for them.
 These files stay out of the strategic roles' list: they have no action, no `start`, and no launcher of their own. A project may define further story roles, each with `role: story`, and further sub-agents, and chooses which story role works a story by the item's `role` field, which only the operator changes, or by the manifest's mapping, with `story` the default. Every reader takes the main branch's copy, so an edit in a story's worktree changes nothing until the story lands. A floor in `flai guard` holds whatever a file grants. A project with no file runs the baseline flai carries, which tells the agent exactly what it is told today.
 
 `flai upgrade` adds each of the three files when it is missing, replaces one the project never changed, and keeps one it changed, text below the marker included, reporting when the template's baseline moved. A story that changes any file in this folder but this README is accepted by the operator alone.
+
+## The story role
+
+`story.md` holds the story's agent's prompts: one Go `text/template` per situation under `starts`, and the templates the situations share under `parts` ([ADR-0440](../../adrs/0440-the-story-s-agent-the-explorer-and-the-verifier-are-built-in-role-files-in-adr.md) §2 to §6). At each start and resume of a story's agent, `flai serve` picks the situation, renders its template over the start's fields, and gives the agent the result as its prompt.
+
+- `flai serve` reads the copy on the main branch, with git, at each start and resume. An edit in a story's worktree changes no prompt until the story lands.
+- For a start in a container, `flai serve` reads the file on the host and carries it in the start request.
+- A main branch with no `story.md` runs the baseline flai carries, which is the file the template ships.
+- `flai check` reads the checkout it runs in, so a story that changes the file checks its change.
+- `starts` and `parts` are what `flai serve` takes from the file.
+- `definition`, `topics`, `sub_agents`, `tools`, `commands`, `files`, `trigger`, `auto_restarts`, `loop`, and `hand_off` are parsed, and `flai check` checks them. The story's agent's definition, sub-agents, grants, starts, restart limit, task loop, and hand-off before review stay what flai's own code makes them, whatever the file names.
+- A story role file is no strategic role: it has no action, no `start`, no `trigger` `flai serve` acts on, and no generated definition. No strategic role may take the name `story`.
+
+### Situations
+
+A situation is one kind of start or resumption of a story's agent, and the key of its template under `starts`. flai takes the first row below that applies. A trial of an agent image works no story, so it is no situation, and its prompt stays flai's own.
+
+A new session carries the whole workflow: how to start the story or take it up, how to close its tasks, the delegation and the review, and the part `rules`. A session that goes on in its last one keeps the prompt it started with, so its situation carries only its own words and `rules`. The column *Carries* says which.
+
+| Situation | Applies when | Carries |
+|-----------|--------------|---------|
+| `commit` | The operator asked for the uncommitted work in the worktree of a story in review to be committed | Its own words alone |
+| `message` | Another story's agent wrote to the story on a conversation, `MS-nnnn` | Its own words and `rules` |
+| `answered` | The question the agent ended on is answered, or the delegate decided it | Its own words and `rules` |
+| `rebase-stopped-resumed` | `flai serve`'s rebase of the story, waiting before the validating lane, stopped on conflicts the merger cannot take, and the agent goes on in its last session | Its own words and `rules` |
+| `rebase-stopped` | As `rebase-stopped-resumed`, in a new session | Its own words and `rules` |
+| `sent-back-by-hand-resumed` | Someone moved the story back from review by hand, and the agent goes on in its last session | Its own words and `rules` |
+| `sent-back-on-reply-resumed` | flai sent the story back from review or the validating lane on a reply, or the delegate's decision, on an open thread, and the agent goes on in its last session | Its own words and `rules` |
+| `reply-resumed` | A reply, or the delegate's decision, came on a thread of the story in progress that its last run did not read, and the agent goes on in its last session | Its own words and `rules` |
+| `sent-back-no-thread-resumed` | The job that sent the story back could not open its thread, so the agent starts from the job's record, in its last session | Its own words and `rules` |
+| `sent-back-resumed` | flai sent the story back on a thread for any other cause, such as its pull request, the merge queue, an acceptance, its kluster namespace, or a state's job, and the agent goes on in its last session | Its own words and `rules` |
+| `sent-back-by-hand` | As `sent-back-by-hand-resumed`, in a new session | The whole workflow |
+| `sent-back-on-reply` | As `sent-back-on-reply-resumed`, in a new session | The whole workflow |
+| `reply` | As `reply-resumed`, in a new session | The whole workflow |
+| `sent-back-no-thread` | As `sent-back-no-thread-resumed`, in a new session | The whole workflow |
+| `sent-back` | As `sent-back-resumed`, in a new session | The whole workflow |
+| `begun` | The operator started here a story in progress that was begun on another host, or outside `flai serve` | The whole workflow |
+| `auto-restart` | `flai serve` restarted the agent on its own, after it ended with its story in progress | The whole workflow |
+| `usage-limit` | `flai serve` restarted the agent once the host's usage limit no longer held its provider | The whole workflow |
+| `restart` | The operator restarted the agent | The whole workflow |
+| `started-past` | The operator started the story now, past a hold or a full in-progress limit | The whole workflow |
+| `started` | The operator started the story now, from its page or with `flai serve agent start` | The whole workflow |
+| `pull` | None of the above: the story entered ready and `flai serve` pulled it | The whole workflow |
+
+### Parts
+
+A part is a named template that a situation, or another part, calls with `{{template "<name>" .}}`, so that words several situations carry are written once.
+
+- A part the project's file leaves out is the baseline's.
+- A part the project's file names replaces the baseline's of that name, in every situation that calls it.
+- A project may add a part of its own, under a kebab-case name, and call it from its situations and parts.
+
+| Part | What the baseline's holds |
+|------|---------------------------|
+| `start-story` | How a new session starts the story with `story_start` and reads every part of its prime pack |
+| `take-up` | How a new session takes up a story already in progress, with `flai prime --story` and `flai stream open` |
+| `workflow` | The tail every new session's prompt shares: briefs and documents, the tasks, the narrative's state, and the parts `close-tasks`, `instance`, `outside`, `delegation`, and `rules` |
+| `close-tasks` | How a task is closed with `task_done`, and its tests run, on the host or in a container |
+| `instance` | For a formula's instance, how its steps are worked in layers, and what a step that stops or fails asks; empty otherwise |
+| `answered-step` | In `answered`, for a formula's instance, how the step that failed is run again; empty otherwise |
+| `outside` | The folders outside the project the operator grants, or that it grants none |
+| `shared` | The shares the story works on, each conversation, holder, paths, and split; empty for none |
+| `delegation` | Sub-agents, the plan of tasks in layers, the tests, and the close-out, calling `review`, `review-fix`, `review-alone`, `review-move`, and `cold-read` |
+| `review` | The review of the diff while the close-out runs: by a verifier, by the agent itself, or none |
+| `review-fix` | What the agent does when the review or the close-out found something |
+| `review-alone` | The review when the agent runs the close-out itself, because `flai serve` is not running |
+| `review-move` | What holds before the move to review |
+| `cold-read` | The cold reader of each text written for the operator; for a formula's instance, that none is needed |
+| `rules` | Issues and ADRs, questions to the designer, ticking and waiving criteria, the move to review, and blocking the story |
+| `stays` | A stopped rebase of a story waiting before the validating lane, on the host and in a container |
+| `then` | What the move back to review does after a send back, for each cause |
+| `by-hand` | After a send back by hand, doing what the thread asks and asking its author |
+| `from-record` | After a send back whose thread could not be written, the job's record and its log |
+| `replied` | After a send back on a reply, working it, replying, and resolving the thread or leaving it to its owner |
+| `on-reply` | After a reply on a story in progress, doing what it asks |
+| `act-done` | That the thread is resolved, since the act the decision left the operator is done or no longer wanted |
+| `standing` | That the delegate's decision stands as the operator's answer |
+| `worktree` | `S-nnnn's worktree` in a session that goes on in its last one, else `the worktree` |
+
+### Fields
+
+A template is Go's `text/template` with its built-ins alone. flai trims the whitespace around the rendered text. The fields are named after flai's start request, and flai computes the ones the table marks.
+
+| Field | What it holds |
+|-------|---------------|
+| `.Situation` | The situation's key |
+| `.Name` | The run's `FLAI_AGENT`, `agent-S-nnnn` |
+| `.Story` | The story's ID |
+| `.Root` | The project's directory, where the agent runs |
+| `.Commit` | The story's worktree, in `commit`; empty otherwise |
+| `.Answered` | The thread answered, or the conversation written on |
+| `.Restart` | How the last agent ended |
+| `.AutoRestart` | Which automatic restart this is, such as `1 of 2` |
+| `.AfterLimit` | Whether the restart follows a usage limit |
+| `.Started` | Whether the operator started the story now |
+| `.Past` | What that start went past, such as a hold or a full limit |
+| `.Begun` | Nil unless the story was begun elsewhere; else `.By`, `.At`, `.Agent`, `.Host`, `.Threads`, the threads with an entry by someone else since, and `.Said` |
+| `.Begun.Said` | Computed: a clause saying by whom, when, and on which host the story was begun |
+| `.Shares` | Each share's `.Conversation`, `.Holder`, `.Paths`, and `.Split` |
+| `.Shares[].Split` | Computed: the split the holder wrote, with its whitespace folded to single spaces |
+| `.Formula` | The formula the story is an instance of; empty for none |
+| `.Outside` | The folders outside the project the operator grants |
+| `.DisabledRoles` | The sub-agents' roles turned off, sorted |
+| `.InContainer` | Computed: whether the agent runs in the container harness's container, where the main checkout's `.git` is read-only |
+| `.Review` | Computed: who reviews the diff before the move to review, `verifier`, `self` when the project turned its verifier off, or `none` for a formula's instance |
+| `.SentBack` | Nil unless the start is a send back, a reply, or a stopped rebase; else the fields of the next table |
+
+| `.SentBack` field | What it holds |
+|-------------------|---------------|
+| `.Thread` | The thread that says why; empty when the job could not open it |
+| `.What` | What sent the story back |
+| `.Resumed` | Whether the agent goes on in its last session |
+| `.Queue` | Whether the merge queue sent it back |
+| `.Acceptance` | Whether an acceptance sent it back |
+| `.Kluster` | Whether its kluster namespace sent it back |
+| `.ByHand` | Who moved it back from review by hand |
+| `.RepliedIn` | The state it waited in when a reply sent it back |
+| `.Reply` | The name of who replied; empty when it is not known |
+| `.Theirs` | Whether the operator who replied opened the thread, so that it is theirs to resolve rather than the agent's |
+| `.Replied` | Whether a reply came on a thread of the story in progress that its last run did not read |
+| `.Decided` | Whether the delegate decided the thread in the operator's place |
+| `.ActDone` | Whether the thread is resolved because the act the decision left the operator is done or no longer wanted |
+| `.State` | The state whose job sent it back |
+| `.Repeat` | Whether the send back repeats an earlier one, whose thread awaits the operator |
+| `.Job` | The job that sent it back and could not open its thread |
+| `.Log` | That job's whole output |
+| `.Stays` | The state the story stays in while its stopped rebase waits |
+| `.From` | Computed: the state it was sent back from, `.State`, else `review` |
+| `.Replier` | Computed: `the delegate` when it decided, else `the operator` with the replier's name when known |
+| `.RepliedBy` | Computed: `the delegate` when it decided, else `.Reply`, or `someone` when it is not known |
+
+### Adding to one situation
+
+A project adds to one situation's prompt under a heading `### Start prompt: <situation>` in its `## Project additions`, below the marker, with the situation's key from the table above.
+
+- The text runs from the heading to the next heading of level three or above, or the end of the body.
+- flai renders it over the same fields and parts, and appends it to the situation's rendered prompt after a blank line.
+- Two sections for one situation are joined by a blank line.
+- The sections stay out of the definition's prompt.
+- `flai upgrade` keeps them, as it keeps all the text from the marker on.
+
+A `### Start prompt` heading with no situation is `roles.file`, since it names no situation to add to.
+
+### A file flai cannot read, and a name it does not know
+
+- A file that does not parse, or breaks a rule `flai check` reports as `roles.file` other than an unknown name, refuses the start: `flai serve` starts no agent for the story and says why, naming the file and the error.
+- flai does not fall back to the baseline for such a file, since the baseline could grant the agent more than the project's file does.
+- While the main branch's file does not parse, no story's agent starts, so the operator corrects it, or reverts the commit that broke it, on the main branch.
+- A template that does not parse, or calls a part that exists nowhere, refuses the start with an error naming the file and `flai check`.
+- A name this flai does not know, such as a front-matter field, a situation, a trigger, a step, or a condition, is passed over with a warning in `flai serve`'s log, and the agent starts.
+- A situation's template, or a part it calls, that names a field this flai does not know renders the baseline's template for that situation instead, with a warning in `flai serve`'s log.
+- A `### Start prompt: <situation>` section that names a field this flai does not know is left out, with a warning in `flai serve`'s log.
+- `flai check` reports `roles.file` for a story role file that does not parse, breaks a rule, has a template that does not render over a start with every field empty or every field set, or names a name it does not know: a front matter field, a `definition` key, a field in a template, a situation, a trigger, a `loop` or `hand_off` step, a call's condition, or a sub-agent other than `explorer` and `verifier`. So none of these lands on the main branch. It does not hold a `tools` or `commands` entry to the names of flai's MCP tools and commands, as it does not for a strategic role, nor `definition.tools` and `definition.model` to anything; flai's own tests hold the shipped `story.md`'s entries to its tools and commands.
+- `flai check` also reports `roles.file` for a field only a strategic role takes: `action`, `item`, `charge`, `works_story`, `permissions`, `start`, or `indicator`.
 
 ## The indicator
 

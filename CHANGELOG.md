@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.3.1 - 2027-01-02
+
+- S-0998 Every prompt the story's agent gets is rendered from a baseline story role file, byte for byte as today (patch).
+- S-0998 `design/workflows/roles/story.md`, new: the story's agent's prompts as a role file, one template per situation and the parts they share (ADR-0440). A flai release that carries S-0998 renders each start's prompt from the main branch's copy; an older flai reads no such file. A project that leaves the file as shipped sees no change in what its agents are told. The roles `README.md` gains a section, The story role, naming its situations, parts, and fields, and how a project adds to one situation under `### Start prompt: <situation>`.
+
 ## 1.3.0 - 2027-01-02
 
 - S-0997 An ADR makes the story's agent and its sub-agents built-in role files, and settles the epic's six choices with the operator (minor).
